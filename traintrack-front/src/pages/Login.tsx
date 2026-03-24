@@ -15,7 +15,7 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const { login } = useAuth();
+  const { login, register } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -40,27 +40,24 @@ export default function Login() {
     setLoading(true);
     try {
       if (isSignup) {
-        if (role === 'aluno') {
-          localStorage.setItem('@TrainTrack:profile', JSON.stringify({ nome, idade, email, altura, peso }));
-        } else {
-          localStorage.setItem('@TrainTrack:personal', JSON.stringify({
-            nome,
-            especialidade: '',
-            cref: '',
-            experiencia: '',
-            telefone: '',
-            foto: '',
-          }));
-        }
-      }
-      await login(email, password, role);
-      if (isSignup) {
+        await register({
+          nome,
+          email,
+          senha: password,
+          role,
+          ...(role === 'aluno' ? {
+            peso: Number(peso),
+            altura: Number(altura),
+            idade: Number(idade),
+          } : {}),
+        });
         navigate('/verificar-email');
       } else {
+        await login(email, password, role);
         navigate(role === 'personal' ? '/personal-dashboard' : '/');
       }
-    } catch {
-      setError(isSignup ? 'Erro ao criar conta. Tente novamente.' : 'Erro ao fazer login. Tente novamente.');
+    } catch (err: any) {
+      setError(err?.message || (isSignup ? 'Erro ao criar conta. Tente novamente.' : 'Erro ao fazer login. Tente novamente.'));
     } finally {
       setLoading(false);
     }

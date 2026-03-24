@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { User, Save, Trash2, AlertTriangle } from 'lucide-react';
+import { api } from '../services/api';
+import { User, Save, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
 
 interface ProfileData {
   nome: string;
@@ -10,14 +11,6 @@ interface ProfileData {
   altura: string;
   peso: string;
 }
-
-const defaultProfile: ProfileData = {
-  nome: 'João Silva',
-  idade: '28',
-  email: 'joao@email.com',
-  altura: '175',
-  peso: '78',
-};
 
 function calcIMC(peso: number, alturaCm: number): { valor: string; classificacao: string; color: string } {
   if (!peso || !alturaCm) return { valor: '--', classificacao: 'Preencha peso e altura', color: 'text-muted-foreground' };
@@ -34,13 +27,32 @@ export default function Profile() {
   const { logout } = useAuth();
   const navigate = useNavigate();
 
-  const saved = localStorage.getItem('@TrainTrack:profile');
-  const initial = saved ? JSON.parse(saved) : defaultProfile;
-
-  const [profile, setProfile] = useState<ProfileData>(initial);
+  const [profile, setProfile] = useState<ProfileData>({
+    nome: '', idade: '', email: '', altura: '', peso: '',
+  });
   const [editing, setEditing] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
+  const [loadingProfile, setLoadingProfile] = useState(true);
+
+  useEffect(() => {
+    api.getProfile()
+      .then((data) => {
+        setProfile({
+          nome: data.nome || '',
+          idade: String(data.idade || ''),
+          email: data.email || '',
+          altura: String(data.altura || ''),
+          peso: String(data.peso || ''),
+        });
+      })
+      .catch(() => {
+        // Fallback: tenta localStorage
+        const saved = localStorage.getItem('@TrainTrack:profile');
+        if (saved) setProfile(JSON.parse(saved));
+      })
+      .finally(() => setLoadingProfile(false));
+  }, []);
 
   const imc = calcIMC(Number(profile.peso), Number(profile.altura));
 
@@ -48,16 +60,30 @@ export default function Profile() {
     setProfile(prev => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const handleSave = () => {
-    localStorage.setItem('@TrainTrack:profile', JSON.stringify(profile));
-    setEditing(false);
-    setSaveMsg('Perfil salvo com sucesso!');
-    setTimeout(() => setSaveMsg(''), 2000);
+  const handleSave = async () => {
+    try {
+      await api.updateProfile({
+        nome: profile.nome,
+        peso: Number(profile.peso),
+        altura: Number(profile.altura),
+        idade: Number(profile.idade),
+      });
+      setEditing(false);
+      setSaveMsg('Perfil salvo com sucesso!');
+      setTimeout(() => setSaveMsg(''), 2000);
+    } catch {
+      setSaveMsg('Erro ao salvar perfil.');
+      setTimeout(() => setSaveMsg(''), 2000);
+    }
   };
 
-  const handleDeleteAccount = () => {
+  const handleDeleteAccount = async () => {
+    try {
+      await api.deleteAccount();
+    } catch {
+      // Mesmo com erro, faz logout local
+    }
     localStorage.removeItem('@TrainTrack:profile');
-    localStorage.removeItem('@GymTrack:token');
     logout();
     navigate('/login');
   };
@@ -69,6 +95,15 @@ export default function Profile() {
     { key: 'altura', label: 'Altura', type: 'number', suffix: 'cm' },
     { key: 'peso', label: 'Peso', type: 'number', suffix: 'kg' },
   ];
+
+  if (loadingProfile) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <span className="ml-2 text-muted-foreground">Carregando perfil...</span>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -156,3 +191,4 @@ export default function Profile() {
     </div>
   );
 }
+
