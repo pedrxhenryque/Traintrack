@@ -90,6 +90,24 @@ const getProfile = async (req, res) => {
   }
 };
 
+// @desc    Detalhes do personal vinculado ao aluno
+// @route   GET /api/users/meu-personal
+const getMeuPersonal = async (req, res) => {
+  try {
+    const aluno = await User.findById(req.user._id);
+    if (!aluno.personal) {
+      return res.json(null);
+    }
+    const personal = await User.findById(aluno.personal).select('-senha -resetToken -tokenExpiration');
+    if (!personal) {
+      return res.json(null);
+    }
+    res.json(personal);
+  } catch (error) {
+    res.status(500).json({ message: 'Erro ao buscar personal', error: error.message });
+  }
+};
+
 // @desc    Atualizar perfil
 // @route   PUT /api/users/update
 const updateProfile = async (req, res) => {
@@ -209,4 +227,5 @@ module.exports = {
   deleteAccount,
   forgotPassword,
   resetPassword,
+  getMeuPersonal,
 };

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Plus, Trash2, Send, Dumbbell, MessageSquare, TrendingUp } from 'lucide-react';
-import { getMockAlunos, saveMockAlunos, Aluno, AlunoTreino } from '../../data/mockAlunos';
+import { ArrowLeft, Plus, Trash2, Send, Dumbbell, MessageSquare, TrendingUp, Loader2 } from 'lucide-react';
+import { api } from '../../services/api';
 import { EXERCICIOS } from '../../constants/exercicios';
 
 type Tab = 'treinos' | 'mensagens' | 'progresso';
@@ -9,8 +9,12 @@ type Tab = 'treinos' | 'mensagens' | 'progresso';
 export default function AlunoDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [aluno, setAluno] = useState<Aluno | null>(null);
+  const [aluno, setAluno] = useState<any>(null);
+  const [treinos, setTreinos] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>('treinos');
+  
+  // Mensagens (Mockadas temporáriamente)
   const [novaMensagem, setNovaMensagem] = useState('');
 
   // Form novo treino
@@ -22,59 +26,76 @@ export default function AlunoDetail() {
   const [novoDia, setNovoDia] = useState('Segunda');
   const [novoData, setNovoData] = useState('');
   const [novoObs, setNovoObs] = useState('');
+  const [loadingForm, setLoadingForm] = useState(false);
 
   useEffect(() => {
-    const alunos = getMockAlunos();
-    const found = alunos.find(a => a.id === Number(id));
-    setAluno(found || null);
+    if (!id) return;
+    api.personal.getAlunoDetail(id)
+      .then(data => {
+        setAluno(data.aluno);
+        setTreinos(data.treinos);
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
   }, [id]);
 
-  if (!aluno) return <div className="text-muted-foreground">Aluno não encontrado.</div>;
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
-  const updateAluno = (updated: Aluno) => {
-    setAluno(updated);
-    const alunos = getMockAlunos().map(a => a.id === updated.id ? updated : a);
-    saveMockAlunos(alunos);
+  if (!aluno) return <div className="text-muted-foreground">Aluno não encontrado na sua carteira.</div>;
+
+  const addTreino = async () => {
+    if (!novoCarga || !novoReps || !novoSeries || !id) return;
+    setLoadingForm(true);
+    try {
+      const workout = await api.personal.addTreinoAluno(id, {
+        exercicio: novoExercicio,
+        carga: Number(novoCarga),
+        reps: Number(novoReps),
+        series: Number(novoSeries),
+        dia: novoDia,
+        data: novoData || undefined,
+        observacao: novoObs || undefined,
+      });
+      setTreinos([workout, ...treinos]);
+      setNovoCarga(''); setNovoReps(''); setNovoSeries(''); setNovoData(''); setNovoObs('');
+      setShowForm(false);
+    } catch (err) {
+      console.error(err);
+      alert('Erro ao atribuir treino');
+    } finally {
+      setLoadingForm(false);
+    }
   };
 
-  const addTreino = () => {
-    if (!novoCarga || !novoReps || !novoSeries) return;
-    const novo: AlunoTreino = {
-      id: Date.now(),
-      exercicio: novoExercicio,
-      carga: Number(novoCarga),
-      reps: Number(novoReps),
-      series: Number(novoSeries),
-      dia: novoDia,
-      data: novoData || undefined,
-      observacao: novoObs || undefined,
-    };
-    updateAluno({ ...aluno, treinos: [...aluno.treinos, novo] });
-    setNovoCarga(''); setNovoReps(''); setNovoSeries(''); setNovoData(''); setNovoObs('');
-    setShowForm(false);
+  const removeTreino = async (treinoId: string) => {
+    if (!id) return;
+    try {
+      await api.personal.deleteTreinoAluno(id, treinoId);
+      setTreinos(treinos.filter(t => t._id !== treinoId));
+    } catch (err) {
+      console.error(err);
+      alert('Erro ao deletar treino');
+    }
   };
 
-  const removeTreino = (treinoId: number) => {
-    updateAluno({ ...aluno, treinos: aluno.treinos.filter(t => t.id !== treinoId) });
-  };
-
+  // Funcao Mockada
   const sendMensagem = () => {
     if (!novaMensagem.trim()) return;
-    const msg = {
-      id: Date.now(),
-      de: 'personal' as const,
-      texto: novaMensagem,
-      data: new Date().toLocaleString('pt-BR'),
-    };
-    updateAluno({ ...aluno, mensagens: [...aluno.mensagens, msg] });
+    alert('Recurso em desenvolvimento. Nenhuma API de mensagem disponível ainda.');
     setNovaMensagem('');
   };
 
   const dias = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   const treinosPorDia = dias.map(dia => ({
     dia,
-    treinos: aluno.treinos.filter(t => t.dia === dia),
-  })).filter(d => d.treinos.length > 0);
+    treinosDia: treinos.filter(t => t.dia === dia),
+  })).filter(d => d.treinosDia.length > 0);
 
   const tabs: { key: Tab; label: string; icon: typeof Dumbbell }[] = [
     { key: 'treinos', label: 'Treinos', icon: Dumbbell },
@@ -92,11 +113,11 @@ export default function AlunoDetail() {
       <div className="gym-card mb-6">
         <div className="flex items-center gap-4">
           <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center">
-            <span className="text-2xl font-bold text-primary">{aluno.nome.charAt(0)}</span>
+            <span className="text-2xl font-bold text-primary">{aluno.nome?.charAt(0)}</span>
           </div>
           <div>
             <h1 className="text-xl font-bold text-foreground">{aluno.nome}</h1>
-            <p className="text-sm text-muted-foreground">{aluno.objetivo} • {aluno.idade} anos • {aluno.peso}kg • {aluno.altura}cm</p>
+            <p className="text-sm text-muted-foreground">{aluno.email} • {aluno.idade || 0} anos • {aluno.peso || 0}kg • {aluno.altura || 0}cm</p>
           </div>
         </div>
       </div>
@@ -155,7 +176,7 @@ export default function AlunoDetail() {
                   <input type="number" value={novoSeries} onChange={e => setNovoSeries(e.target.value)} className="gym-input" placeholder="4" />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-sm text-muted-foreground">Data</label>
+                  <label className="text-sm text-muted-foreground">Data Exata (Opcional)</label>
                   <input type="date" value={novoData} onChange={e => setNovoData(e.target.value)} className="gym-input" />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -163,7 +184,9 @@ export default function AlunoDetail() {
                   <input type="text" value={novoObs} onChange={e => setNovoObs(e.target.value)} className="gym-input" placeholder="Opcional" />
                 </div>
               </div>
-              <button onClick={addTreino} className="gym-btn-primary text-sm">Salvar Exercício</button>
+              <button onClick={addTreino} disabled={loadingForm} className="gym-btn-primary text-sm">
+                {loadingForm ? 'Salvando...' : 'Salvar Exercício'}
+              </button>
             </div>
           )}
 
@@ -173,7 +196,7 @@ export default function AlunoDetail() {
             </div>
           ) : (
             <div className="flex flex-col gap-4">
-              {treinosPorDia.map(({ dia, treinos }) => (
+              {treinosPorDia.map(({ dia, treinosDia }) => (
                 <div key={dia} className="gym-card">
                   <h3 className="text-sm font-semibold text-primary mb-3">{dia}</h3>
                   <div className="overflow-x-auto">
@@ -190,8 +213,8 @@ export default function AlunoDetail() {
                         </tr>
                       </thead>
                       <tbody>
-                        {treinos.map(t => (
-                          <tr key={t.id}>
+                        {treinosDia.map(t => (
+                          <tr key={t._id}>
                             <td className="text-foreground font-medium">{t.exercicio}</td>
                             <td className="tabular">{t.carga} kg</td>
                             <td className="tabular">{t.reps}</td>
@@ -199,7 +222,7 @@ export default function AlunoDetail() {
                             <td className="text-muted-foreground text-sm">{t.data || '—'}</td>
                             <td className="text-muted-foreground text-sm">{t.observacao || '—'}</td>
                             <td>
-                              <button onClick={() => removeTreino(t.id)} className="text-destructive hover:text-destructive/80 transition-colors">
+                              <button onClick={() => removeTreino(t._id)} className="text-destructive hover:text-destructive/80 transition-colors">
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             </td>
@@ -219,35 +242,11 @@ export default function AlunoDetail() {
       {tab === 'mensagens' && (
         <div className="gym-card">
           <div className="flex flex-col gap-3 max-h-[400px] overflow-y-auto mb-4">
-            {aluno.mensagens.length === 0 && (
-              <p className="text-sm text-muted-foreground text-center py-8">Nenhuma mensagem ainda.</p>
-            )}
-            {aluno.mensagens.map(msg => (
-              <div
-                key={msg.id}
-                className={`p-3 rounded-lg max-w-[80%] ${
-                  msg.de === 'personal'
-                    ? 'bg-primary/10 text-foreground ml-auto'
-                    : 'bg-muted text-foreground'
-                }`}
-              >
-                <p className="text-sm">{msg.texto}</p>
-                <p className="text-xs text-muted-foreground mt-1">{msg.data}</p>
-              </div>
-            ))}
+            <p className="text-sm text-muted-foreground text-center py-8">Recurso de mensagens via API será disponibilizado em breve.</p>
           </div>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={novaMensagem}
-              onChange={e => setNovaMensagem(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && sendMensagem()}
-              placeholder="Digite sua mensagem..."
-              className="gym-input flex-1"
-            />
-            <button onClick={sendMensagem} className="gym-btn-primary flex items-center gap-2 text-sm">
-              <Send className="h-4 w-4" /> Enviar
-            </button>
+          <div className="flex gap-2 opacity-50 pointer-events-none">
+            <input type="text" placeholder="Digite sua mensagem..." className="gym-input flex-1" />
+            <button className="gym-btn-primary flex items-center gap-2 text-sm"><Send className="h-4 w-4" /> Enviar</button>
           </div>
         </div>
       )}
@@ -256,14 +255,14 @@ export default function AlunoDetail() {
       {tab === 'progresso' && (
         <div className="gym-card">
           <h2 className="text-lg font-semibold text-foreground mb-4">Progresso do Aluno</h2>
-          {aluno.treinos.length === 0 ? (
+          {treinos.length === 0 ? (
             <p className="text-sm text-muted-foreground">Sem dados de treino para acompanhar.</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[...new Set(aluno.treinos.map(t => t.exercicio))].map(ex => {
-                const treinos = aluno.treinos.filter(t => t.exercicio === ex);
-                const maxCarga = Math.max(...treinos.map(t => t.carga));
-                const totalVolume = treinos.reduce((acc, t) => acc + t.carga * t.reps * t.series, 0);
+              {[...new Set(treinos.map(t => t.exercicio))].map(ex => {
+                const trEx = treinos.filter(t => t.exercicio === ex);
+                const maxCarga = Math.max(...trEx.map(t => t.carga || 0));
+                const totalVolume = trEx.reduce((acc, t) => acc + (t.carga || 0) * (t.reps || 0) * (t.series || 0), 0);
                 return (
                   <div key={ex} className="p-4 rounded-lg bg-background" style={{ border: '1px solid hsl(var(--border))' }}>
                     <p className="font-medium text-foreground text-sm mb-2">{ex}</p>

@@ -56,12 +56,17 @@ export const api = {
 
   // Perfil
   getProfile: () => handleRequest('/api/users/me'),
+  getMeuPersonal: () => handleRequest('/api/users/meu-personal'),
 
   updateProfile: (data: {
     nome?: string;
     peso?: number;
     altura?: number;
     idade?: number;
+    especialidade?: string;
+    cref?: string;
+    experiencia?: string;
+    telefone?: string;
   }) =>
     handleRequest('/api/users/update', {
       method: 'PUT',
@@ -102,4 +107,29 @@ export const api = {
 
   deleteTreino: (id: number | string) =>
     handleRequest(`/api/treinos/${id}`, { method: 'DELETE' }),
+
+  // Personal Trainer
+  personal: {
+    addAluno: (email: string) =>
+      handleRequest('/api/personal/alunos', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }),
+    
+    listAlunos: () => handleRequest('/api/personal/alunos'),
+    
+    getAlunoDetail: (id: string | number) => handleRequest(`/api/personal/alunos/${id}`),
+    
+    addTreinoAluno: (alunoId: string | number, treino: { exercicio: string; carga: number; reps: number; series: number; dia: string; data?: string; observacao?: string }) =>
+      handleRequest(`/api/personal/alunos/${alunoId}/treinos`, {
+        method: 'POST',
+        body: JSON.stringify(treino),
+      }),
+      
+    deleteTreinoAluno: (alunoId: string | number, treinoId: string | number) =>
+      handleRequest(`/api/personal/alunos/${alunoId}/treinos/${treinoId}`, {
+        method: 'DELETE'
+      }),
+  }
 };
+

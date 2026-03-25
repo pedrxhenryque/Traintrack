@@ -9,6 +9,7 @@ const {
   deleteAccount,
   forgotPassword,
   resetPassword,
+  getMeuPersonal,
 } = require('../controllers/userController');
 
 // Rotas públicas
@@ -19,6 +20,7 @@ router.post('/reset-password', resetPassword);
 
 // Rotas protegidas
 router.get('/me', protect, getProfile);
+router.get('/meu-personal', protect, getMeuPersonal);
 router.put('/update', protect, updateProfile);
 router.delete('/delete', protect, deleteAccount);
 

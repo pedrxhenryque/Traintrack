@@ -20,6 +20,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/api/users', require('./routes/userRoutes'));
 app.use('/api/treinos', require('./routes/workoutRoutes'));
 app.use('/api/progressao', require('./routes/progressaoRoutes'));
+app.use('/api/personal', require('./routes/personalRoutes'));
 
 // Rota de teste
 app.get('/', (req, res) => {

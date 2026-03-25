@@ -25,7 +25,20 @@ const workoutSchema = new mongoose.Schema(
     },
     data: {
       type: String,
-      required: [true, 'Data é obrigatória'],
+      required: false,
+    },
+    dia: {
+      type: String,
+      required: false,
+    },
+    observacao: {
+      type: String,
+      required: false,
+    },
+    criadoPor: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: false,
     },
     tempoDescanso: {
       type: Number,

@@ -11,9 +11,18 @@ const getVolumeTotal = async (req, res) => {
     dias.forEach((d) => (volumeByDay[d] = 0));
 
     workouts.forEach((w) => {
-      const dayIndex = new Date(w.data).getUTCDay();
-      const dayName = dias[dayIndex];
-      volumeByDay[dayName] += (w.carga || 0) * (w.reps || 0);
+      let dayName;
+      if (w.data) {
+        const dayIndex = new Date(w.data).getUTCDay();
+        if (!isNaN(dayIndex)) dayName = dias[dayIndex];
+      } else if (w.dia) {
+        const mapDia = { 'Domingo': 'Dom', 'Segunda': 'Seg', 'Terça': 'Ter', 'Quarta': 'Qua', 'Quinta': 'Qui', 'Sexta': 'Sex', 'Sábado': 'Sáb' };
+        dayName = mapDia[w.dia] || 'Seg';
+      }
+
+      if (dayName && volumeByDay[dayName] !== undefined) {
+        volumeByDay[dayName] += (w.carga || 0) * (w.reps || 0) * (w.series || 1);
+      }
     });
 
     const result = dias.map((dia) => ({ dia, volume: volumeByDay[dia] }));

@@ -3,11 +3,15 @@ import { api } from '../services/api';
 import { Loader2, Trash2 } from 'lucide-react';
 
 interface Treino {
-  id: number;
+  _id: string;
   exercicio: string;
   carga: number;
   reps: number;
-  data: string;
+  series?: number;
+  data?: string;
+  dia?: string;
+  observacao?: string;
+  criadoPor?: string;
 }
 
 export default function WorkoutList() {
@@ -15,15 +19,22 @@ export default function WorkoutList() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.getTreinos().then((data: Treino[]) => {
+    api.getTreinos().then((data: any) => {
       setTreinos(data);
       setLoading(false);
     });
   }, []);
 
-  const handleDelete = async (id: number) => {
-    await api.deleteTreino(id);
-    setTreinos(prev => prev.filter(t => t.id !== id));
+  const handleDelete = async (id: string) => {
+    if (window.confirm('Tem certeza que deseja excluir este treino?')) {
+      try {
+        await api.deleteTreino(id);
+        setTreinos(prev => prev.filter(t => t._id !== id));
+      } catch (err) {
+        console.error(err);
+        alert('Erro ao excluir treino');
+      }
+    }
   };
 
   if (loading) {
@@ -42,32 +53,43 @@ export default function WorkoutList() {
         {treinos.length === 0 ? (
           <p className="text-muted-foreground p-6">Nenhum treino registrado ainda.</p>
         ) : (
-          <table className="gym-table tabular">
-            <thead>
-              <tr>
-                <th>Exercício</th>
-                <th>Carga</th>
-                <th>Reps</th>
-                <th>Data</th>
-                <th className="w-16"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {treinos.map(t => (
-                <tr key={t.id}>
-                  <td className="font-medium">{t.exercicio}</td>
-                  <td>{t.carga}kg</td>
-                  <td>{t.reps}</td>
-                  <td>{t.data}</td>
-                  <td>
-                    <button onClick={() => handleDelete(t.id)} className="gym-btn-danger p-1" title="Excluir">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="gym-table tabular w-full left-align">
+              <thead>
+                <tr>
+                  <th>Dia/Data</th>
+                  <th>Exercício</th>
+                  <th>Carga</th>
+                  <th>Séries x Reps</th>
+                  <th>Observação (Personal)</th>
+                  <th className="w-16"></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {treinos.map(t => (
+                  <tr key={t._id}>
+                    <td>
+                      <span className="font-medium text-foreground">{t.dia || '—'}</span>
+                      {t.data && <p className="text-xs text-muted-foreground">{t.data}</p>}
+                    </td>
+                    <td className="font-medium text-primary">{t.exercicio}</td>
+                    <td>{t.carga} kg</td>
+                    <td>{t.series || 0} x {t.reps}</td>
+                    <td className="text-sm text-muted-foreground max-w-[200px] truncate" title={t.observacao}>
+                      {t.observacao ? (
+                        <span className="bg-primary/10 text-primary px-2 py-1 rounded text-xs">{t.observacao}</span>
+                      ) : '—'}
+                    </td>
+                    <td>
+                      <button onClick={() => handleDelete(t._id)} className="gym-btn-danger p-1" title="Excluir">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

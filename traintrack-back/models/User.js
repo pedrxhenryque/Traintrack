@@ -45,6 +45,12 @@ const userSchema = new mongoose.Schema(
     // Reset de senha
     resetToken: String,
     tokenExpiration: Date,
+    // Referência ao personal (para o aluno)
+    personal: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
   },
   {
     timestamps: true,
